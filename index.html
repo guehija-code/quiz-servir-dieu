@@ -270,15 +270,16 @@ function mqtt(url,topic,onMsg,onUp,onDown){
 /* Côté animateur : chaque téléphone relayé devient une connexion comme les autres. */
 let hr=null;
 function hostRelays(c,onUp){
-  stopHostRelays();const R=hr={on:true,m:[],v:{}},T=PREFIX+c;
+  stopHostRelays();const R=hr={on:true,m:[],v:{},q:[]},T=PREFIX+c;
   RELAYS.forEach((u,k)=>{const go=()=>{if(!R.on)return;R.m[k]=mqtt(u,T+'/h',x=>{
       if(!R.on||!x||typeof x.f!=='string'||!/^\w{6,40}$/.test(x.f)||!x.m)return;const id=k+x.f;let v=R.v[id];
-      if(!v){if(x.m.t!=='hello'||Object.keys(R.v).length>400)return;v=R.v[id]={open:true,send(o){R.m[k].pub(T+'/p/'+x.f,o);},close(){this.open=false;delete R.v[id];}};}
+      if(!v){if(x.m.t!=='hello'||Object.keys(R.v).length>400)return;v=R.v[id]={open:true,send(o){R.q.push([k,T+'/p/'+x.f,o]);},close(){this.open=false;delete R.v[id];}};}
       v.seen=Date.now();if(!v.open){v.open=true;const p=players[v._pid];if(p&&!p.conn){p.conn=v;p.goneAt=0;hostLive();}}
       hostData(v,x.m);},()=>R.on&&onUp(),()=>{if(R.on)setTimeout(go,2000);});};go();});
+  let l=Date.now();R.s=setInterval(()=>{const m=Math.min(40,Math.ceil((Date.now()-l)/15));l=Date.now();for(let n=0;n<m&&R.q.length;n++){const [k,t,o]=R.q.shift();R.m[k].pub(t,o);}},30);
   R.t=setInterval(()=>{for(const v of Object.values(R.v))if(v.open&&Date.now()-v.seen>16000){v.open=false;dropConn(v);}},4000);
 }
-function stopHostRelays(){if(!hr)return;hr.on=false;clearInterval(hr.t);hr.m.forEach(m=>m&&m.end());hr=null;}
+function stopHostRelays(){if(!hr)return;hr.on=false;clearInterval(hr.t);clearInterval(hr.s);hr.m.forEach(m=>m&&m.end());hr=null;}
 function dropConn(c){for(const k in players)if(players[k].conn===c){players[k].conn=null;players[k].goneAt=Date.now();}hostLive();}
 /* Côté participant : même interface qu'une connexion directe. */
 function relayConn(k,c){
