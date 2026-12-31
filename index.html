@@ -247,18 +247,61 @@ function editRender(){
 }
 function qCard(x,n){return `<fieldset class="qc ${playable(x)?'':'todo'}" data-n="${n}"><legend>Question ${n+1}</legend><span class="todoT">Cochez la bonne réponse et remplissez au moins deux choix.</span><textarea rows="2" data-f="q" aria-label="Texte de la question ${n+1}">${esc(x.q)}</textarea><div class="answ">${x.a.map((y,k)=>`<div class="t${k}"><input type="radio" name="c${n}" data-f="c" value="${k}" ${x.c===k?'checked':''} aria-label="${L[k]} est la bonne réponse"><input data-f="a" data-k="${k}" value="${esc(y)}" aria-label="Réponse ${L[k]}" placeholder="Réponse ${L[k]}"></div>`).join('')}</div><label class="lab">Commentaire affiché après la réponse<textarea rows="2" data-f="v">${esc(x.v)}</textarea></label><div class="row"><label>Temps <select data-f="t">${[...new Set([...TIMES,x.t])].sort((a,b)=>a-b).map(t=>`<option value="${t}" ${t===x.t?'selected':''}>${t} s</option>`).join('')}</select></label><button class="btn ghost sm" data-m="u" ${n?'':'disabled'}>Monter</button><button class="btn ghost sm" data-m="d" ${n<draft.qs.length-1?'':'disabled'}>Descendre</button><button class="btn ghost sm" data-m="x">Retirer</button></div></fieldset>`;}
 
+/* ================= RELAIS DE SECOURS =================
+   Quand le téléphone ne peut pas joindre l'ordinateur en direct (4G, Wi-Fi qui isole les appareils),
+   les messages passent par un serveur MQTT public, en WebSocket sécurisé. Seuls le pseudo et les réponses y transitent. */
+const RELAYS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],TE=new TextEncoder(),TD=new TextDecoder();
+function mqtt(url,topic,onMsg,onUp,onDown){
+  let ws,buf=new Uint8Array(0),ka=null,up=false,dead=false;
+  const str=x=>{const b=TE.encode(x);return [b.length>>8,b.length&255,...b];};
+  const pkt=(h,b)=>{const l=[];let n=b.length;do{let d=n%128;n=n>>7;if(n)d|=128;l.push(d);}while(n);const o=new Uint8Array(1+l.length+b.length);o[0]=h;o.set(l,1);o.set(b,1+l.length);if(ws.readyState===1)ws.send(o);};
+  const down=()=>{if(dead)return;dead=true;up=false;clearInterval(ka);try{ws.close();}catch(e){}onDown&&onDown();};
+  try{ws=new WebSocket(url,'mqtt');}catch(e){setTimeout(down,0);return {pub(){},end(){dead=true;}};}
+  ws.binaryType='arraybuffer';ws.onclose=ws.onerror=down;
+  ws.onopen=()=>pkt(0x10,[...str('MQTT'),4,2,0,120,...str('qz'+Math.random().toString(36).slice(2,14))]);
+  ws.onmessage=e=>{const a=new Uint8Array(e.data),j=new Uint8Array(buf.length+a.length);j.set(buf);j.set(a,buf.length);buf=j;
+    for(;;){let n=0,m=1,i=1,d;do{if(i>=buf.length)return;d=buf[i++];n+=(d&127)*m;m*=128;}while(d&128);if(buf.length<i+n)return;
+      const t=buf[0]>>4,b=buf.slice(i,i+n);buf=buf.slice(i+n);
+      if(t===2){if(b[1]){down();return;}pkt(0x82,[0,1,...str(topic),0]);ka=setInterval(()=>pkt(0xC0,[]),40000);}
+      else if(t===9){up=true;onUp&&onUp();}
+      else if(t===3){const k=(b[0]<<8)+b[1];let x;try{x=JSON.parse(TD.decode(b.slice(2+k)));}catch(e){continue;}onMsg(x);}}};
+  return {pub(tp,o){if(up)pkt(0x30,[...str(tp),...TE.encode(JSON.stringify(o))]);},end(){dead=true;up=false;clearInterval(ka);try{ws.close();}catch(e){}}};
+}
+/* Côté animateur : chaque téléphone relayé devient une connexion comme les autres. */
+let hr=null;
+function hostRelays(c,onUp){
+  stopHostRelays();const R=hr={on:true,m:[],v:{}},T=PREFIX+c;
+  RELAYS.forEach((u,k)=>{const go=()=>{if(!R.on)return;R.m[k]=mqtt(u,T+'/h',x=>{
+      if(!R.on||!x||typeof x.f!=='string'||!/^\w{6,40}$/.test(x.f)||!x.m)return;const id=k+x.f;let v=R.v[id];
+      if(!v){if(x.m.t!=='hello'||Object.keys(R.v).length>400)return;v=R.v[id]={open:true,send(o){R.m[k].pub(T+'/p/'+x.f,o);},close(){this.open=false;delete R.v[id];}};}
+      v.seen=Date.now();if(!v.open){v.open=true;const p=players[v._pid];if(p&&!p.conn){p.conn=v;p.goneAt=0;hostLive();}}
+      hostData(v,x.m);},()=>R.on&&onUp(),()=>{if(R.on)setTimeout(go,2000);});};go();});
+  R.t=setInterval(()=>{for(const v of Object.values(R.v))if(v.open&&Date.now()-v.seen>16000){v.open=false;dropConn(v);}},4000);
+}
+function stopHostRelays(){if(!hr)return;hr.on=false;clearInterval(hr.t);hr.m.forEach(m=>m&&m.end());hr=null;}
+function dropConn(c){for(const k in players)if(players[k].conn===c){players[k].conn=null;players[k].goneAt=Date.now();}hostLive();}
+/* Côté participant : même interface qu'une connexion directe. */
+function relayConn(k,c){
+  const f=Math.random().toString(36).slice(2,12).padEnd(10,'x'),T=PREFIX+c,h={},o={open:false,on(e,fn){h[e]=fn;},send(m){q.pub(T+'/h',{f,m});},close(){o.open=false;q.end();}};
+  const q=mqtt(RELAYS[k],T+'/p/'+f,d=>h.data&&h.data(d),()=>{o.open=true;h.open&&h.open();},()=>{o.open=false;h.close&&h.close();});
+  return o;
+}
+
 /* ================= ANIMATEUR ================= */
 let wl=null;async function stayAwake(){try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(view==='host'||(view==='player'&&joined)))stayAwake();});
 let banned=new Set(),hpeer=null,code='',players={},live={phase:'lobby',q:-1,startedAt:0},revealT=null;
-function hostStart(){if(!isAdmin||!Q.length){intro();return;}view='host';players={};banned=new Set();stayAwake();live={phase:'lobby',q:-1,startedAt:0};gameId=Date.now();try{hpeer&&hpeer.destroy();}catch(e){}code=String(Math.floor(1000+Math.random()*9000));shell(`<div class="card"><h2>Ouverture de la salle…</h2><p class="soft">Connexion au relais en cours.</p></div>`,'Animateur');
+function hostStart(){if(!isAdmin||!Q.length){intro();return;}view='host';players={};banned=new Set();stayAwake();live={phase:'lobby',q:-1,startedAt:0};gameId=Date.now();stopHostRelays();try{hpeer&&hpeer.destroy();}catch(e){}code=String(Math.floor(1000+Math.random()*9000));shell(`<div class="card"><h2>Ouverture de la salle…</h2><p class="soft">Connexion au relais en cours.</p></div>`,'Animateur');
+  let shown=false;const show=()=>{if(shown||view!=='host')return;shown=true;hostRender();};const myCode=code;
+  setTimeout(()=>{if(code===myCode&&view==='host'&&!shown&&hr&&hr.up)show();},6000);
+  hostRelays(code,()=>{if(hr)hr.up=true;});
   try{hpeer=new Peer(PREFIX+code,{debug:1,...ICE});}catch(e){shell(`<div class="card"><h2 class="err">Connexion impossible</h2><p>La bibliothèque de connexion n'a pas pu se charger. Vérifiez la connexion Internet de l'ordinateur.</p></div>`,'Animateur');return;}
-  hpeer.on('open',()=>hostRender());
+  hpeer.on('open',show);
   hpeer.on('error',e=>{if(e.type==='unavailable-id'){hpeer.destroy();hostStart();}else setStatus('Erreur : '+e.type);});
   hpeer.on('disconnected',()=>{setStatus('Reconnexion…');try{hpeer.reconnect();}catch(e){}});
   hpeer.on('connection',conn=>{
     conn.on('data',d=>hostData(conn,d));
-    conn.on('close',()=>{for(const k in players)if(players[k].conn===conn){players[k].conn=null;players[k].goneAt=Date.now();}hostLive();});
+    conn.on('close',()=>dropConn(conn));
     conn.on('error',()=>{});
   });
 }
@@ -295,7 +338,7 @@ function anyAnswer(){return Object.values(players).some(p=>Object.keys(p.a).leng
 function restartGame(){clearTimeout(revealT);if(anyAnswer()&&live.phase!=='end')saveHistory('interrompue');for(const p of Object.values(players))p.a={};gameId=Date.now();setLive({phase:'lobby',q:-1,startedAt:0});}
 function quitGame(){clearTimeout(revealT);if(anyAnswer()&&live.phase!=='end')saveHistory('interrompue');
   for(const p of Object.values(players))send(p.conn,{t:'state',phase:'closed',q:-1,score:total(p.a)});
-  setTimeout(()=>{try{hpeer&&hpeer.destroy();}catch(e){}hpeer=null;players={};live={phase:'lobby',q:-1,startedAt:0};},400);intro();}
+  setTimeout(()=>{if(view==='host')return;stopHostRelays();try{hpeer&&hpeer.destroy();}catch(e){}hpeer=null;players={};live={phase:'lobby',q:-1,startedAt:0};},400);intro();}
 function askConfirm(msg,yes,onYes){const box=document.createElement('div');box.className='modal';box.innerHTML=`<div class="card"><h2>${esc(msg)}</h2><div class="row" style="margin-top:16px"><button class="btn" id="cy">${esc(yes)}</button><button class="btn ghost" id="cn">Annuler</button></div></div>`;document.body.appendChild(box);box.querySelector('#cn').onclick=()=>box.remove();box.querySelector('#cy').onclick=()=>{box.remove();onYes();};box.querySelector('#cy').focus();}
 function navHTML(main){return `<div class="row" style="margin-top:18px">${main||''}<button class="btn ghost" id="pv">← Précédent</button><button class="btn ghost" id="rs">Recommencer</button><button class="btn ghost" id="qt">Quitter</button></div>`;}
 function bindNav(){const pv=document.getElementById('pv');if(pv)pv.onclick=prevStep;
@@ -351,37 +394,40 @@ function hostRender(){
 /* ================= PARTICIPANT ================= */
 let ppeer=null,conn=null,me=store.get('quizlive')||{code:'',nick:''},st=null,recvAt=0,lastKey='',retry=0;
 let myId=store.get('quizid');if(!myId){myId=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('quizid',myId);}
-let gen=0,retryT=null,openT=null,beatT=null,lastMsg=0,pend=null,rKey='',joined=false;
-const ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}};
+let via=0,opened=false,noRoom=false,gen=0,retryT=null,openT=null,beatT=null,lastMsg=0,pend=null,rKey='',joined=false;
+const ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}};
 function joinForm(err){
   view='player';clearInterval(tick);stopNet();joined=false;
   const c=params.get('code')||me.code||'';
   shell(`<div class="card"><h2>Rejoindre la partie</h2>${err?`<p class="err">${esc(err)}</p>`:''}<form id="jf"><label class="soft small" for="cd">Code affiché à l'écran</label><input id="cd" inputmode="numeric" maxlength="4" value="${esc(c)}" placeholder="1234"><label class="soft small" for="nk" style="display:block;margin-top:12px">Votre pseudo</label><input id="nk" maxlength="20" value="${esc(me.nick)}" placeholder="Ex. Emma" autocomplete="nickname"><div class="row" style="margin-top:16px"><button class="btn" type="submit">Rejoindre</button></div></form></div>`,'Participant');
-  document.getElementById('jf').onsubmit=e=>{e.preventDefault();const cd=document.getElementById('cd').value.trim(),nk=document.getElementById('nk').value.trim().slice(0,20);if(!/^\d{4}$/.test(cd)){joinForm("Le code doit comporter 4 chiffres.");return;}if(!nk){joinForm("Choisissez un pseudo.");return;}me={code:cd,nick:nk,ts:Date.now()};store.set('quizlive',me);retry=0;joined=true;stayAwake();connect();};
+  document.getElementById('jf').onsubmit=e=>{e.preventDefault();const cd=document.getElementById('cd').value.trim(),nk=document.getElementById('nk').value.trim().slice(0,20);if(!/^\d{4}$/.test(cd)){joinForm("Le code doit comporter 4 chiffres.");return;}if(!nk){joinForm("Choisissez un pseudo.");return;}me={code:cd,nick:nk,ts:Date.now()};store.set('quizlive',me);retry=0;via=0;opened=false;noRoom=false;joined=true;stayAwake();connect();};
 }
 function stopNet(){gen++;clearTimeout(retryT);clearTimeout(openT);clearInterval(beatT);try{if(conn)conn.close();}catch(e){}try{if(ppeer)ppeer.destroy();}catch(e){}conn=null;ppeer=null;}
 function waitScreen(title,sub){if(st){setStatus(title);return;}shell(`<div class="card"><h2>${esc(title)}</h2><p class="soft">${esc(sub)}</p></div>`,'Participant');}
 function connect(){
   stopNet();const g=gen;view='player';
   waitScreen(retry?'Reconnexion…':'Connexion…','Recherche de la partie '+me.code+'.');
-  try{ppeer=new Peer({debug:1,...ICE});}catch(e){joinForm("Connexion impossible : vérifiez votre accès Internet.");return;}
-  openT=setTimeout(()=>{if(g===gen)lost(g);},15000);
-  ppeer.on('open',()=>{if(g!==gen)return;
-    const c=ppeer.connect(PREFIX+me.code,{reliable:true,serialization:'json'});conn=c;
-    c.on('open',()=>{if(g!==gen)return;clearTimeout(openT);retry=0;lastMsg=Date.now();c.send({t:'hello',n:me.nick,id:myId});
-      clearInterval(beatT);beatT=setInterval(()=>{if(g!==gen)return;if(Date.now()-lastMsg>12000){lost(g);return;}try{c.send({t:'ping'});}catch(e){}},4000);});
-    c.on('data',d=>{if(g!==gen)return;lastMsg=Date.now();onState(d);});
+  openT=setTimeout(()=>{if(g===gen)lost(g);},via?9000:8000);
+  const wire=c=>{conn=c;
+    const hello=()=>{try{c.send({t:'hello',n:me.nick,id:myId});}catch(e){}};let got=false;
+    c.on('open',()=>{if(g!==gen)return;lastMsg=Date.now();hello();
+      clearInterval(beatT);beatT=setInterval(()=>{if(g!==gen)return;if(got&&Date.now()-lastMsg>14000){lost(g);return;}if(!got)hello();else try{c.send({t:'ping'});}catch(e){}},4000);});
+    c.on('data',d=>{if(g!==gen)return;if(!got){got=opened=true;noRoom=false;retry=0;clearTimeout(openT);}lastMsg=Date.now();onState(d);});
     c.on('close',()=>{if(g===gen)lost(g);});
-    c.on('error',()=>{if(g===gen)lost(g);});});
+    c.on('error',()=>{if(g===gen)lost(g);});};
+  if(via){wire(relayConn(via-1,me.code));return;}
+  try{ppeer=new Peer({debug:1,...ICE});}catch(e){setTimeout(()=>lost(g),0);return;}
+  ppeer.on('open',()=>{if(g===gen&&!conn)wire(ppeer.connect(PREFIX+me.code,{reliable:true,serialization:'json'}));});
   ppeer.on('disconnected',()=>{if(g!==gen)return;try{ppeer.reconnect();}catch(e){}});
-  ppeer.on('error',e=>{if(g!==gen)return;if(e&&e.type==='peer-unavailable'){if(st){lost(g);}else{joinForm("Aucune partie avec ce code. Vérifiez le code affiché sur le grand écran.");}}else lost(g);});
+  ppeer.on('error',e=>{if(g!==gen)return;if(e&&e.type==='peer-unavailable')noRoom=true;lost(g);});
 }
 function lost(g){
   if(g!==gen||view!=='player'||!joined)return;
   stopNet();retry++;
-  if(retry>8){shell(`<div class="card"><h2>Connexion perdue</h2><p class="soft">Impossible de joindre la partie. Si vous êtes sur le Wi-Fi, essayez en 4G.</p><div class="row" style="margin-top:14px"><button class="btn" id="rt">Réessayer</button><button class="btn ghost" id="bk">Changer de code</button></div></div>`,'Participant');document.getElementById('rt').onclick=()=>{retry=0;connect();};document.getElementById('bk').onclick=()=>joinForm();return;}
-  waitScreen('Reconnexion…','Tentative '+retry+' sur 8.');
-  retryT=setTimeout(connect,Math.min(800*retry,4000));
+  if(opened)opened=false;else{via=(via+1)%(RELAYS.length+1);if(!via&&noRoom&&!st){noRoom=false;joinForm('Aucune partie avec ce code. Vérifiez le code affiché sur le grand écran.');return;}}
+  if(retry>9){shell(`<div class="card"><h2>Connexion perdue</h2><p class="soft">Impossible de joindre la partie. Si vous êtes sur le Wi-Fi, essayez en 4G.</p><div class="row" style="margin-top:14px"><button class="btn" id="rt">Réessayer</button><button class="btn ghost" id="bk">Changer de code</button></div></div>`,'Participant');document.getElementById('rt').onclick=()=>{retry=0;connect();};document.getElementById('bk').onclick=()=>joinForm();return;}
+  waitScreen('Reconnexion…','Tentative '+retry+' sur 9.');
+  retryT=setTimeout(connect,retry<3?300:Math.min(800*retry,4000));
 }
 function onState(d){
   if(!d||d.t!=='state')return;
