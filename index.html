@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quiz Servir Dieu — en direct</title>
+<title>Quiz biblique — en direct</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&family=Literata:ital,wght@0,500;1,400&display=swap">
 <style>
 /* VOICE: festif mais recueilli, une salle d'église qui joue ensemble.
@@ -63,7 +63,7 @@ input{font:16px Sora,sans-serif;padding:14px 16px;border-radius:12px;border:2px 
 
 .code{font-size:clamp(48px,9vw,110px);font-weight:800;letter-spacing:.12em;color:var(--gold);line-height:1}
 .qr{background:#fff;padding:12px;border-radius:14px;display:inline-block;margin-top:10px}
-.qr img,.qr canvas{display:block;width:200px;height:200px}
+.qr{max-width:100%}.qr img,.qr canvas{width:360px;max-width:100%;height:auto}
 .url{word-break:break-all;font-size:15px;color:var(--soft)}
 .err{color:#ff9d93}
 .cloudwrap{margin-top:22px}
@@ -76,15 +76,50 @@ input{font:16px Sora,sans-serif;padding:14px 16px;border-radius:12px;border:2px 
 
 .modal{position:fixed;inset:0;background:rgba(5,10,22,.72);display:grid;place-items:center;padding:16px;z-index:10}.modal .card{max-width:520px;width:100%}
 .hrow{width:100%;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}.hrow:hover{outline:2px solid var(--line)}.hq{display:grid;gap:4px;margin-bottom:6px}
+em{color:var(--gold);font-style:normal}.sub{display:block;color:var(--soft);font-size:14px}.gap{margin-top:20px}.btn.sm{min-height:44px;padding:8px 14px;font-size:15px}button.chip{color:var(--ink);font-family:inherit;cursor:pointer}
+textarea,select{font:16px Sora,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:#0b1428;color:var(--ink);min-height:44px}textarea{width:100%;resize:vertical}
+input[type=radio]{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--gold);margin:0;padding:0}textarea:focus-visible,select:focus-visible,.chip:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.lab{display:block;margin:16px 0 6px;color:var(--soft);font-size:15px}.lab textarea{margin-top:6px}
+.picks{display:grid;gap:10px}.pick{display:flex;gap:14px;align-items:center;background:#0b1428;border:2px solid var(--line);border-radius:14px;padding:14px;cursor:pointer}.pick:has(:checked){border-color:var(--gold)}
+.sess{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#0b1428;border-radius:14px;padding:14px}
+.qc{border:1px solid var(--line);border-radius:16px;padding:16px;margin:18px 0 0}.qc legend{font-weight:600;padding:0 8px}.todoT{display:none;color:var(--gold);font-size:15px;margin-bottom:8px}.todo{border:2px solid var(--gold)}.todo .todoT{display:block}
+.answ{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.answ>div{display:flex;gap:10px;align-items:center;border-radius:12px;padding:8px 10px}@media(max-width:700px){.answ{grid-template-columns:1fr}}
+.bar{position:sticky;bottom:0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--bg2);border-top:1px solid var(--line);padding:14px 0;margin-top:20px}.bar span{flex:1 1 160px}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
-<main id="app"><div class="card"><h1>Servir Dieu sans négligence</h1><p class="soft">Chargement…</p></div></main>
+<main id="app"><div class="card"><h1>Le grand quiz biblique</h1><p class="soft">Chargement…</p></div></main>
 <script>
 {
-const Q=[
+/* Sessions livrées avec le site. "c" = bonne réponse (0 à 3), "t" = temps en secondes, "v" = commentaire.
+   Les modifications du super admin sont gardées dans son navigateur et passent d'un appareil à l'autre par fichier. */
+const DEFAULTS=[
+ {"id":"bible-eglise","title":"Bible et vie de l'église","qs":[
+  {"q": "Quel métier exerçait l'apôtre Matthieu (aussi appelé Lévi) avant d'être appelé par Jésus ?", "a": ["Pêcheur", "Charpentier", "Collecteur d'impôts (publicain)", "Pharisien"], "c": 2, "t": 20, "v": "Matthieu était percepteur pour le compte des Romains, un métier très mal vu par la population juive de l'époque."},
+  {"q": "Qui est reconnu dans les Actes des Apôtres comme le premier martyr chrétien, lapidé pour sa foi ?", "a": ["Jacques", "Étienne", "Barnabas", "Timothée"], "c": 1, "t": 20, "v": "Diacre rempli de foi, Étienne fut lapidé et pria pour ses bourreaux en remettant son esprit au Seigneur."},
+  {"q": "Quelle est la date de l'inauguration de la Cathédrale Ichtus à Abidjan ?", "a": ["1er mai 2025", "1er juin 2025", "1er mai 2024", "1er juin 2024"], "c": 0, "t": 20, "v": ""},
+  {"q": "Sur quelle île l'apôtre Jean se trouvait-il en exil lorsqu'il reçut les visions du Livre de l'Apocalypse ?", "a": ["Chypre", "Malte", "Patmos", "Crète"], "c": 2, "t": 20, "v": "L'apôtre Jean était exilé sur l'île égéenne de Patmos « à cause de la parole de Dieu et du témoignage de Jésus »."},
+  {"q": "Lors de la première Pâque en Égypte (Exode 12), où le sang de l'agneau pascal devait-il être appliqué par les Hébreux ?", "a": ["Sur les deux poteaux et sur le linteau de la porte", "Sur le seuil de pierre à l'entrée de la maison", "Sur les quatre coins du manteau du chef de famille", "Directement sur le front de chaque membre du foyer"], "c": 0, "t": 30, "v": "Exode 12:7 précise qu'ils prendront du sang et en mettront sur les deux poteaux et sur le linteau de la porte des maisons."},
+  {"q": "Quels sont les 4 piliers de l'église ?", "a": ["Autel, prière, prémices, obéissance", "Vision, autel, service, vie spirituelle", "Autel, service, dîme, vision", "Obéissance, autel, service, prière"], "c": 1, "t": 20, "v": ""},
+  {"q": "Sur quelle montagne Moïse a-t-il reçu de Dieu les Tables de la Loi (les Dix Commandements) ?", "a": ["Le mont Sinaï", "Le mont Ararat", "Le mont des Oliviers", "Le mont Carmel"], "c": 0, "t": 20, "v": "C'est sur le mont Sinaï (parfois appelé Horeb) que Moïse a reçu l'Alliance et les Dix Commandements."},
+  {"q": "Quel gouverneur romain prononce la condamnation à mort de Jésus par crucifixion tout en se lavant symboliquement les mains devant la foule ?", "a": ["Hérode Antipas", "Antoine Félix", "Porcius Festus", "Ponce Pilate"], "c": 3, "t": 20, "v": "Ponce Pilate était le préfet romain de Judée (26-36 apr. J.-C.) qui céda aux pressions des autorités religieuses locales."},
+  {"q": "Dans le livre de l'Apocalypse (chapitres 2 et 3), à combien d'églises d'Asie Mineure les lettres dictées par le Christ sont-elles adressées ?", "a": ["3 églises", "12 églises", "7 églises", "70 églises"], "c": 2, "t": 20, "v": "Il s'agit des sept églises d'Asie (Éphèse, Smyrne, Pergame, Thyatire, Sardes, Philadelphie et Laodicée)."},
+  {"q": "Quel est le thème de la CIFAM Europe 2026 ?", "a": ["Programmer pour mieux réussir", "Programmer pour mieux impacter", "Programmer pour faire mieux", "Programmer pour mieux sauter"], "c": 0, "t": 20, "v": ""},
+  {"q": "Quel signe Dieu donne-t-il à Noé et à l'humanité après le Déluge pour sceller son alliance de ne plus détruire la terre par les eaux ?", "a": ["Une colombe portant un rameau d'olivier", "Un arc-en-ciel dans la nuée", "Une étoile brillante au-dessus de l'arche", "Un autel de pierres dressé sur le mont Ararat"], "c": 1, "t": 20, "v": "Dieu place son arc dans la nuée comme signe de l'alliance éternelle entre lui et toute créature sur la terre."},
+  {"q": "À quelle date a ouvert le CCT Europe ?", "a": ["13/12/2020", "01/10/2020", "13/01/2020", "31/03/2020"], "c": 0, "t": 20, "v": ""},
+  {"q": "Lequel de ces prophètes est traditionnellement classé parmi les « grands prophètes » de l'Ancien Testament ?", "a": ["Amos", "Jonas", "Michée", "Isaïe"], "c": 3, "t": 20, "v": "Isaïe fait partie des grands prophètes aux côtés de Jérémie, Ézéchiel et Daniel."},
+  {"q": "Vers quelle grande cité païenne le prophète Jonas reçoit-il l'ordre initial d'aller proclamer un message de jugement à cause de sa méchanceté ?", "a": ["Babylone", "Tarsis", "Ninive", "Tyr"], "c": 2, "t": 20, "v": "Ninive était la capitale de l'Empire assyrien, ennemie jurée d'Israël."},
+  {"q": "Dans la parabole du Fils prodigue (Luc 15), que demande le père de faire pour célébrer le retour de son fils cadet repentant ?", "a": ["Lui offrir un anneau d'or et une nouvelle épée", "Lui céder la moitié de son domaine restant", "Tuer le veau gras et organiser un grand festin", "L'envoyer étudier à Jérusalem auprès des scribes"], "c": 2, "t": 30, "v": "Le père ordonne de tuer le veau gras et de faire la fête, car « celui-ci était mort, et il est revenu à la vie »."},
+  {"q": "Lors du dernier passage de maman, quel est le temps ?", "a": ["Bien terminer l'année", "Bien vivre sa fin d'année", "Une année prospère", "Une année de bénédictions illimitées"], "c": 0, "t": 20, "v": ""},
+  {"q": "Quel prophète est envoyé par Dieu pour réprimander le roi David après son péché concernant Bath-Schéba et la mort de son mari Urie ?", "a": ["Élie", "Isaïe", "Samuel", "Nathan"], "c": 3, "t": 20, "v": "Le prophète Nathan s'adresse à David en lui racontant la parabole de la brebis du pauvre pour éveiller sa conscience."},
+  {"q": "Dans la parabole du Bon Samaritain (Luc 10), quel est le tout premier personnage à passer de l'autre côté de la route sans s'arrêter pour aider l'homme agressé ?", "a": ["Un prêtre (sacerdote)", "Un lévite", "Un pharisien", "Un soldat romain"], "c": 0, "t": 30, "v": "Le prêtre descendait par ce chemin, vit l'homme blessé et passa outre. Un lévite fit de même avant que le Samaritain ne s'arrête."},
+  {"q": "Quel événement marquant se produit le jour de la Pentecôte, selon le récit des Actes des Apôtres (chapitre 2) ?", "a": ["L'apparition de Jésus ressuscité au bord du lac de Tibériade", "La conversion de Saul (Paul) sur le chemin de Damas", "La descente du Saint-Esprit sous forme de langues de feu", "La libération miraculeuse de Pierre de sa prison"], "c": 2, "t": 30, "v": "Le Saint-Esprit descend sur les disciples réunis à Jérusalem, leur donnant l'audace de proclamer l'Évangile en plusieurs langues."},
+  {"q": "Combien d'années de ministère a maman ?", "a": ["25 ans", "20 ans", "21 ans", "22 ans"], "c": 0, "t": 20, "v": ""},
+  {"q": "Question bonus de rapidité. Complétez notre vision : « Élever des leaders, et… »", "a": ["Aller vers sa destinée", "Propulser des destinées", "Voler les destinées", "Attirer des destinées"], "c": 1, "t": 10, "v": ""}
+ ]},
+ {"id":"servir-dieu","title":"Servir Dieu sans négligence","qs":[
  {"q": "Genèse 2:15 : pourquoi Dieu place-t-il l'homme dans le jardin d'Éden ?", "a": ["Pour s'y reposer", "Pour le cultiver et le garder", "Pour nommer les étoiles", "Pour y bâtir une ville"], "c": 1, "t": 20, "v": "« Cultiver », avad, veut aussi dire servir ; « garder », shamar, c'est veiller sur ce qui est précieux. Dieu confie son jardin comme on confie les clés de sa maison."},
  {"q": "D'après le texte, à quel moment le service est-il apparu ?", "a": ["Après la chute", "Avec la naissance de l'Église", "Avant le péché, dès la création", "Au mont Sinaï"], "c": 2, "t": 20, "v": "Le service n'est pas une punition : Adam l'a reçu avant toute chute. C'est notre vocation de départ."},
  {"q": "Le mot hébreu « ezer » (l'aide donnée à Adam) désigne aussi…", "a": ["Dieu lui-même", "Un serviteur", "Un ange", "Un roi"], "c": 0, "t": 20, "v": "« Le secours me vient de l'Éternel » (Psaume 121:2). Ève n'est pas une assistante de second rang : c'est un renfort indispensable, comme deux rameurs dans une même barque."},
@@ -97,7 +132,9 @@ const Q=[
  {"q": "Lequel de ces moyens n'aide PAS à reconnaître son don, selon le texte ?", "a": ["Ce qui nous touche", "Ce que les autres voient en nous", "Le fruit produit en servant", "Attendre d'être parfait"], "c": 3, "t": 30, "v": "Le nageur découvre qu'il sait nager dans l'eau, pas au bord de la piscine. Les dons se révèlent en servant, pas en attendant."},
  {"q": "2 Timothée 1:6 : « ranimer le don » évoque l'image de…", "a": ["Raviver un feu sous la cendre", "Arroser une plante", "Réveiller un dormeur", "Polir une pierre"], "c": 0, "t": 20, "v": "Anazôpureô : ana (de nouveau), zôos (vivant), pur (feu). Le feu n'est pas éteint, il attend qu'on remue les braises."},
  {"q": "Matthieu 25:21 : le maître félicite son serviteur en disant « C'est bien, bon et… »", "a": ["brillant serviteur", "courageux serviteur", "fidèle serviteur", "célèbre serviteur"], "c": 2, "t": 20, "v": "Dieu ne regarde pas la taille de notre carreau, mais notre fidélité à le poser là où il nous a placés."}
+]}
 ];
+let Q=[],sess=null;
 const L=["A","B","C","D"],PREFIX="servirdieu-quiz-";
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -110,25 +147,25 @@ const params=new URLSearchParams(location.search);
 let view='intro',tick=null;
 function shell(inner,tag){app.innerHTML=`<div class="top"><div class="brand">✦ Étude biblique · Quiz en direct</div><span class="pill" id="status">${esc(tag||'')}</span></div>${inner}`;}
 function setStatus(t){const s=document.getElementById('status');if(s)s.textContent=t;}
-function tilesHTML(qi,o){return `<div class="tiles">${Q[qi].a.map((x,i)=>`<button class="tile t${i} ${o.cls?o.cls(i):''}" data-i="${i}" ${o.disabled?'disabled':''}><b>${L[i]}</b><span>${esc(x)}</span></button>`).join('')}</div>`;}
+function tilesHTML(qi,o){return `<div class="tiles">${(qi&&qi.a||Q[qi].a).map((x,i)=>!String(x).trim()?'':`<button class="tile t${i} ${o.cls?o.cls(i):''}" data-i="${i}" ${o.disabled?'disabled':''}><b>${L[i]}</b><span>${esc(x)}</span></button>`).join('')}</div>`;}
 function timerRun(sec,t0,onEnd){clearInterval(tick);const upd=()=>{const left=Math.max(0,sec*1000-(Date.now()-t0));const b=document.getElementById('bar');if(b)b.style.transform=`scaleX(${left/(sec*1000)})`;const n=document.getElementById('secs');if(n)n.textContent=Math.ceil(left/1000)+' s';if(left<=0){clearInterval(tick);onEnd&&onEnd();}};upd();tick=setInterval(upd,250);}
 function boardHTML(rows,me){if(!rows.length)return `<p class="soft">Personne n'a encore marqué de points.</p>`;return `<div class="board">${rows.slice(0,10).map((r,i)=>`<div class="brow ${me&&r.n===me?'me':''}"><b>${i+1}</b><span class="n">${esc(r.n)}</span><span class="s">${r.s} pts</span></div>`).join('')}</div>`;}
 const rk=n=>n+(n===1?'er':'e');
 
 function intro(){
   view='intro';clearInterval(tick);
-  shell(`<div class="card hero"><div><h1>Servir Dieu sans négligence</h1><p class="soft">12 questions tirées de l'exhortation. L'animateur projette le jeu depuis un ordinateur ; les participants répondent avec leur téléphone, sans compte ni application.</p><div class="row" style="margin-top:20px">${isAdmin?`<button class="btn" id="ho">J'anime (ordinateur)</button><button class="btn ghost" id="hist">Historique</button><button class="btn ghost" id="pl">Je participe</button><button class="btn ghost" id="lo">Quitter le mode animateur</button>`:`<button class="btn" id="pl">Je participe</button>`}</div></div>${lamp}</div>`,isAdmin?'Animateur reconnu':'Accueil');
+  shell(`<div class="card hero"><div><h1>Le grand quiz biblique</h1><p class="soft">L'animateur projette le jeu depuis un ordinateur ; les participants répondent avec leur téléphone, sans compte ni application.</p><div class="row" style="margin-top:20px">${isAdmin?`<button class="btn" id="ho">J'anime (ordinateur)</button><button class="btn ghost" id="ad">Gérer les questions</button><button class="btn ghost" id="hist">Historique</button><button class="btn ghost" id="pl">Je participe</button><button class="btn ghost" id="lo">Se déconnecter</button>`:`<button class="btn" id="pl">Je participe</button>`}</div></div>${lamp}</div>`,isAdmin?'Super admin':'Accueil');
   document.getElementById('pl').onclick=()=>joinForm();
-  if(isAdmin){document.getElementById('ho').onclick=hostStart;document.getElementById('hist').onclick=()=>showHistory(intro);document.getElementById('lo').onclick=()=>{isAdmin=false;try{localStorage.removeItem('quizadmin')}catch(e){}intro();};}
+  if(isAdmin){document.getElementById('ho').onclick=pickSession;document.getElementById('ad').onclick=()=>{note='';adminHome();};document.getElementById('hist').onclick=()=>showHistory(intro);document.getElementById('lo').onclick=()=>{isAdmin=false;try{localStorage.removeItem('quizadmin')}catch(e){}intro();};}
 }
-/* Accès animateur : réservé au détenteur de la clé (seule son empreinte SHA-256 est dans ce fichier). */
-const ADMIN_HASH="1337816538b8f887d96f53bafa27ce45d33224bd8bfe5cf17acea78f7b21412d";
+/* Accès animateur : réservé aux détenteurs d'une clé (seules les empreintes SHA-256 sont dans ce fichier ; en retirer une révoque la clé). */
+const ADMIN_HASHES=["1337816538b8f887d96f53bafa27ce45d33224bd8bfe5cf17acea78f7b21412d","69685184a62e5676754fdb1d24595e02348b10761b383ce71a50f4b497b5a476"];
 let isAdmin=false;
 async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function checkAdmin(){
   let k=params.get('admin');let saved=null;try{saved=localStorage.getItem('quizadmin')}catch(e){}
   if(!k&&saved)k=saved;if(!k)return false;
-  try{if(await sha(k)===ADMIN_HASH){try{localStorage.setItem('quizadmin',k)}catch(e){}if(params.get('admin')){history.replaceState(null,'',location.pathname);}return true;}}catch(e){}
+  try{if(ADMIN_HASHES.includes(await sha(k))){try{localStorage.setItem('quizadmin',k)}catch(e){}if(params.get('admin')){history.replaceState(null,'',location.pathname);}return true;}}catch(e){}
   return false;
 }
 
@@ -146,13 +183,14 @@ function confetti(){
   (function f(t){x.clearRect(0,0,W,H);let alive=0;for(const p of P){p.vy+=.32;p.vx*=.985;p.vy*=.985;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;if(t-t0>2600)p.o-=.02;if(p.o<=0||p.y>H+40)continue;alive++;x.save();x.globalAlpha=Math.max(0,p.o);x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;if(p.round){x.beginPath();x.arc(0,0,p.w/2.4,0,7);x.fill();}else x.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*2))+1);x.restore();}
     if(alive&&t-t0<6000)requestAnimationFrame(f);else cv.remove();})(t0);
 }
-function cloudHTML(){return `<div class="cloudwrap"><div class="qhead"><h2 style="margin:0">Ce que nous retenons</h2><button class="btn ghost" id="replay">Rejouer l'animation</button></div><div class="cloud" id="cloud" aria-label="Nuage des mots clés de l'exhortation"></div></div>`;}
+function cloudHTML(){return `<div class="cloudwrap"><div class="qhead"><h2 style="margin:0">Ce que nous retenons</h2><button class="btn ghost" id="replay">Rejouer l'animation</button></div><div class="cloud" id="cloud" aria-label="Nuage des mots clés du quiz"></div></div>`;}
+function cloudWords(){if(view==='player')return st&&Array.isArray(st.w)&&st.w.length?st.w:WORDS;if(!sess||sess.id==='servir-dieu')return WORDS;return Q.map((x,i)=>[x.a[x.c],5+(i*7)%6]).filter(w=>w[0].length<=28);}
 function buildCloud(el,delay){
   if(!el)return;el.innerHTML='';
   const narrow=el.clientWidth<600,VW=1000,VH=narrow?1100:520,base=narrow?34:23;
   el.style.aspectRatio=VW+'/'+VH;
   const cx=document.createElement('canvas').getContext('2d');
-  const placed=[],spans=[];const ws=WORDS.slice().sort((a,b)=>b[1]-a[1]);
+  const placed=[],spans=[];const ws=cloudWords().slice().sort((a,b)=>b[1]-a[1]);
   ws.forEach((w,i)=>{const fs=base*(0.75+w[1]*0.15);
     if(cx)cx.font=w[2]?`italic 500 ${fs}px Literata, Georgia, serif`:`800 ${fs}px Sora, system-ui, sans-serif`;
     const bw=(cx?cx.measureText(w[0]).width:w[0].length*fs*0.62)+fs*0.5,bh=fs*1.25;let ok=false,px=VW/2,py=VH/2;
@@ -168,9 +206,52 @@ function buildCloud(el,delay){
 function celebrate(){confetti();const go=()=>buildCloud(document.getElementById('cloud'),reduced?0:900);(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>requestAnimationFrame(go));const r=document.getElementById('replay');if(r)r.onclick=celebrate;}
 let cloudRT=null;addEventListener('resize',()=>{clearTimeout(cloudRT);cloudRT=setTimeout(()=>{const el=document.getElementById('cloud');if(el&&((el.clientWidth<600)!==(el.style.aspectRatio==='1000/1100')))buildCloud(el,0);},300);});
 
+/* ================= SUPER ADMIN : SESSIONS ET QUESTIONS ================= */
+const SKEY='quizsessions',TIMES=[5,10,20,30,60,90,120],$=i=>document.getElementById(i);
+let note='',draft=null,pick='';
+const plur=(n,w)=>n+' '+w+(n>1?'s':'');
+const cleanQ=x=>{x=x&&typeof x==='object'?x:{};const a=(Array.isArray(x.a)?x.a:[]).slice(0,4).map(y=>String(y??'').slice(0,120));while(a.length<4)a.push('');return {q:String(x.q||'').slice(0,300),a,c:Number.isInteger(x.c)&&x.c>=0&&x.c<4?x.c:-1,t:Math.min(240,Math.max(5,+x.t||20)),v:String(x.v||'').slice(0,600)};};
+const cleanS=s=>({id:String(s.id||'').slice(0,40),title:String(s.title||'Sans titre').slice(0,80),qs:(Array.isArray(s.qs)?s.qs:[]).slice(0,200).map(cleanQ)});
+const playable=x=>!!x.q.trim()&&x.c>=0&&!!x.a[x.c].trim()&&x.a.filter(y=>y.trim()).length>1;
+const overrides=()=>{const o=store.get(SKEY);return o&&typeof o==='object'&&!Array.isArray(o)?o:{};};
+function sessions(){const o=overrides(),d=DEFAULTS.filter(s=>o[s.id]!==null).map(s=>cleanS(o[s.id]||s));return d.concat(Object.keys(o).filter(k=>o[k]&&!DEFAULTS.some(s=>s.id===k)).map(k=>cleanS(o[k])));}
+function putSession(id,s){const o=overrides();if(s===null&&!DEFAULTS.some(x=>x.id===id))delete o[id];else o[id]=s;try{localStorage.setItem(SKEY,JSON.stringify(o));return true;}catch(e){return false;}}
+function pickSession(){
+  view='pick';const l=sessions();if(!l.some(s=>s.id===pick))pick=l[0]?l[0].id:'';
+  shell(`<div class="card"><h2>Quelle session jouer ?</h2><div class="picks">${l.map(s=>{const n=s.qs.filter(playable).length,k=s.qs.length-n;return `<label class="pick"><input type="radio" name="sess" value="${esc(s.id)}" ${s.id===pick?'checked':''}><span><b>${esc(s.title)}</b><span class="sub">${plur(n,'question')} prête${n>1?'s':''}${k?` · <em>${k} sans bonne réponse, ${k>1?'ignorées':'ignorée'}</em>`:''}</span></span></label>`}).join('')||'<p class="soft">Aucune session.</p>'}</div><p class="err" id="er" role="alert"></p><div class="row gap"><button class="btn" id="go">Ouvrir la salle</button><button class="btn ghost" id="ed">Gérer les questions</button><button class="btn ghost" id="bk">Accueil</button></div></div>`,'Super admin');
+  app.querySelectorAll('[name=sess]').forEach(x=>x.onchange=()=>{pick=x.value;});
+  $('bk').onclick=intro;$('ed').onclick=()=>{note='';adminHome();};
+  $('go').onclick=()=>{const s=sessions().find(x=>x.id===pick),q=s?s.qs.filter(playable):[];if(!q.length){$('er').textContent="Cette session n'a aucune question prête.";return;}sess=s;Q=q;hostStart();};
+}
+function adminHome(){
+  view='admin';clearInterval(tick);const l=sessions();
+  shell(`<div class="card"><div class="qhead"><h2 style="margin:0">Espace super admin</h2><button class="btn ghost" id="bk">Accueil</button></div><p class="soft" role="status">${esc(note)}</p><div class="board">${l.map((s,i)=>{const k=s.qs.filter(x=>!playable(x)).length;return `<div class="sess"><div><b>${esc(s.title)}</b><span class="sub">${plur(s.qs.length,'question')}${k?` · <em>${k} à compléter</em>`:''}</span></div><div class="row"><button class="btn sm" data-a="ed" data-i="${i}">Modifier</button><button class="btn ghost sm" data-a="du" data-i="${i}">Dupliquer</button><button class="btn ghost sm" data-a="ex" data-i="${i}">Exporter</button><button class="btn ghost sm" data-a="de" data-i="${i}">Supprimer</button></div></div>`}).join('')}</div><div class="row gap"><button class="btn" id="nw">Nouvelle session</button><button class="btn ghost" id="im">Importer un fichier</button><button class="btn ghost" id="hi">Historique</button><input type="file" id="fi" accept=".json,application/json" hidden></div><p class="note">Vos modifications restent dans le navigateur de cet appareil. Pour les utiliser sur un autre ordinateur, ou les envoyer à un autre super admin, touchez « Exporter » puis « Importer un fichier » là-bas.</p></div>`,'Super admin');
+  $('bk').onclick=intro;$('nw').onclick=()=>editSession(null);$('hi').onclick=()=>showHistory(adminHome);$('im').onclick=()=>$('fi').click();
+  $('fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.qs)||!d.qs.length)throw 0;const s=cleanS(d);if(!/^[\w-]+$/.test(s.id))s.id='s'+Date.now().toString(36);const go=()=>{note=putSession(s.id,s)?'Session importée : '+s.title+'.':"L'enregistrement a échoué.";adminHome();};if(sessions().some(x=>x.id===s.id))askConfirm('Remplacer la session « '+s.title+' » de cet appareil ?','Remplacer',go);else go();}catch(x){note="Ce fichier n'est pas une session de quiz.";adminHome();}};
+  app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const s=l[+b.dataset.i],a=b.dataset.a;
+    if(a==='ed')editSession(s);
+    if(a==='du'){const id='s'+Date.now().toString(36);note=putSession(id,{...s,id,title:(s.title+' (copie)').slice(0,80)})?'Session dupliquée.':"L'enregistrement a échoué.";adminHome();}
+    if(a==='ex'){const u=URL.createObjectURL(new Blob([JSON.stringify(s,null,1)],{type:'application/json'})),k=document.createElement('a');k.href=u;k.download='quiz-'+s.id+'.json';document.body.appendChild(k);k.click();k.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}
+    if(a==='de')askConfirm('Supprimer la session « '+s.title+' » de cet appareil ?','Supprimer',()=>{putSession(s.id,null);store.set('quizdraft-'+s.id,null);note='Session supprimée.';adminHome();});});
+}
+function editSession(s){view='edit';note='';draft=s?JSON.parse(JSON.stringify(s)):{id:'new',title:'',qs:[cleanQ({})]};const d=store.get('quizdraft-'+draft.id);if(d&&Array.isArray(d.qs)){const t=String(d.title||'');draft={...cleanS(d),title:t,id:draft.id};note='Modifications non enregistrées récupérées.';}editRender();}
+const keep=()=>store.set('quizdraft-'+draft.id,draft);
+function editRender(){
+  shell(`<div class="card"><h2>${draft.id==='new'?'Nouvelle session':'Modifier la session'}</h2><label class="lab" for="ti">Titre</label><input id="ti" maxlength="80" value="${esc(draft.title)}"><div id="qs">${draft.qs.map(qCard).join('')}</div><div class="row gap"><button class="btn ghost" id="aq">Ajouter une question</button></div><div class="bar"><span id="msg" role="status">${esc(note)}</span><button class="btn ghost" id="ca">Annuler</button><button class="btn" id="sv">Enregistrer</button></div></div>`,'Super admin');
+  $('ti').oninput=e=>{draft.title=e.target.value;keep();};
+  $('qs').oninput=e=>{const t=e.target,c=t.closest('.qc');if(!c)return;const x=draft.qs[+c.dataset.n],f=t.dataset.f;if(f==='c')x.c=+t.value;else if(f==='a')x.a[+t.dataset.k]=t.value;else if(f==='t')x.t=+t.value;else x[f]=t.value;c.classList.toggle('todo',!playable(x));keep();};
+  $('qs').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const n=+b.closest('.qc').dataset.n,m=b.dataset.m,q=draft.qs;if(m==='x')q.splice(n,1);else{const o=n+(m==='u'?-1:1);if(o<0||o>=q.length)return;[q[n],q[o]]=[q[o],q[n]];}note='';keep();const y=scrollY;editRender();scrollTo(0,y);};
+  $('aq').onclick=()=>{draft.qs.push(cleanQ({}));note='';keep();editRender();const c=[...app.querySelectorAll('.qc')].pop();c.scrollIntoView();c.querySelector('textarea').focus({preventScroll:true});};
+  $('ca').onclick=()=>{store.set('quizdraft-'+draft.id,null);note='';adminHome();};
+  $('sv').onclick=()=>{if(!draft.title.trim()){$('msg').textContent='Donnez un titre à la session.';$('ti').focus();return;}const old=draft.id,id=old==='new'?'s'+Date.now().toString(36):old;if(!putSession(id,{...cleanS(draft),title:draft.title.trim(),id})){$('msg').textContent="L'enregistrement a échoué : stockage du navigateur indisponible.";return;}store.set('quizdraft-'+old,null);note='Session enregistrée.';adminHome();};
+}
+function qCard(x,n){return `<fieldset class="qc ${playable(x)?'':'todo'}" data-n="${n}"><legend>Question ${n+1}</legend><span class="todoT">Cochez la bonne réponse et remplissez au moins deux choix.</span><textarea rows="2" data-f="q" aria-label="Texte de la question ${n+1}">${esc(x.q)}</textarea><div class="answ">${x.a.map((y,k)=>`<div class="t${k}"><input type="radio" name="c${n}" data-f="c" value="${k}" ${x.c===k?'checked':''} aria-label="${L[k]} est la bonne réponse"><input data-f="a" data-k="${k}" value="${esc(y)}" aria-label="Réponse ${L[k]}" placeholder="Réponse ${L[k]}"></div>`).join('')}</div><label class="lab">Commentaire affiché après la réponse<textarea rows="2" data-f="v">${esc(x.v)}</textarea></label><div class="row"><label>Temps <select data-f="t">${[...new Set([...TIMES,x.t])].sort((a,b)=>a-b).map(t=>`<option value="${t}" ${t===x.t?'selected':''}>${t} s</option>`).join('')}</select></label><button class="btn ghost sm" data-m="u" ${n?'':'disabled'}>Monter</button><button class="btn ghost sm" data-m="d" ${n<draft.qs.length-1?'':'disabled'}>Descendre</button><button class="btn ghost sm" data-m="x">Retirer</button></div></fieldset>`;}
+
 /* ================= ANIMATEUR ================= */
-let hpeer=null,code='',players={},live={phase:'lobby',q:-1,startedAt:0},revealT=null;
-function hostStart(){if(!isAdmin){intro();return;}view='host';players={};live={phase:'lobby',q:-1,startedAt:0};gameId=Date.now();try{hpeer&&hpeer.destroy();}catch(e){}code=String(Math.floor(1000+Math.random()*9000));shell(`<div class="card"><h2>Ouverture de la salle…</h2><p class="soft">Connexion au relais en cours.</p></div>`,'Animateur');
+let wl=null;async function stayAwake(){try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen');}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(view==='host'||(view==='player'&&joined)))stayAwake();});
+let banned=new Set(),hpeer=null,code='',players={},live={phase:'lobby',q:-1,startedAt:0},revealT=null;
+function hostStart(){if(!isAdmin||!Q.length){intro();return;}view='host';players={};banned=new Set();stayAwake();live={phase:'lobby',q:-1,startedAt:0};gameId=Date.now();try{hpeer&&hpeer.destroy();}catch(e){}code=String(Math.floor(1000+Math.random()*9000));shell(`<div class="card"><h2>Ouverture de la salle…</h2><p class="soft">Connexion au relais en cours.</p></div>`,'Animateur');
   try{hpeer=new Peer(PREFIX+code,{debug:1,...ICE});}catch(e){shell(`<div class="card"><h2 class="err">Connexion impossible</h2><p>La bibliothèque de connexion n'a pas pu se charger. Vérifiez la connexion Internet de l'ordinateur.</p></div>`,'Animateur');return;}
   hpeer.on('open',()=>hostRender());
   hpeer.on('error',e=>{if(e.type==='unavailable-id'){hpeer.destroy();hostStart();}else setStatus('Erreur : '+e.type);});
@@ -183,7 +264,7 @@ function hostStart(){if(!isAdmin){intro();return;}view='host';players={};live={p
 }
 function hostData(conn,d){
   if(!d||typeof d!=='object')return;
-  if(d.t==='hello'){let n=String(d.n||'').trim().slice(0,20);if(!n)return;const id=String(d.id||n).slice(0,40);let p=players[id];
+  if(d.t==='hello'){let n=String(d.n||'').trim().slice(0,20);if(!n)return;const id=String(d.id||n).slice(0,40);if(banned.has(id)){send(conn,{t:'state',phase:'closed',q:-1,score:0});return;}let p=players[id];
     if(!p){const taken=new Set(Object.values(players).map(x=>x.n));let base=n,k=2;while(taken.has(n)){n=base.slice(0,17)+' '+k;k++;}p={n,a:{}};players[id]=p;}
     if(p.conn&&p.conn!==conn){try{p.conn.close();}catch(e){}}p.conn=conn;p.goneAt=0;conn._pid=id;send(conn,stateFor(p));hostLive();return;}
   if(d.t==='ping'){const p=players[conn._pid];if(p)send(conn,stateFor(p));return;}
@@ -194,7 +275,9 @@ function hostData(conn,d){
 }
 function send(conn,msg){try{if(conn&&conn.open)conn.send(msg);}catch(e){}}
 function rows(){return Object.values(players).map(p=>({n:p.n,s:total(p.a)})).sort((x,y)=>y.s-x.s);}
-function stateFor(p){const r=rows();const pos=r.findIndex(x=>x.n===p.n)+1;return {t:'state',name:p.n,phase:live.phase,q:live.q,mine:p.a[live.q]||null,score:total(p.a),rank:pos||null,count:r.length,top:r.slice(0,3)};}
+function stateFor(p){const r=rows();const pos=r.findIndex(x=>x.n===p.n)+1;return {t:'state',name:p.n,phase:live.phase,q:live.q,mine:p.a[live.q]||null,score:total(p.a),rank:pos||null,count:r.length,top:r.slice(0,3),nq:Q.length,...questionFor(p)};}
+function questionFor(p){const x=Q[live.q];if(live.phase==='question'&&x)return {qd:{q:x.q,a:x.a,t:x.t}};if(live.phase==='reveal'&&x)return {qd:{q:x.q,a:x.a,t:x.t,c:x.c,v:x.v},gain:pts(live.q,p.a[live.q])};if(live.phase==='end')return {w:cloudWords()};return {};}
+function kick(id){const p=players[id];if(!p)return;askConfirm('Exclure '+p.n+' de la partie ?','Exclure',()=>{banned.add(id);const c=p.conn;delete players[id];send(c,{t:'state',phase:'closed',q:-1,score:0});setTimeout(()=>{try{c&&c.close();}catch(e){}},400);broadcast();hostRender();});}
 function broadcast(){for(const p of Object.values(players))send(p.conn,stateFor(p));}
 function joinURL(){const u=new URL(location.href);u.search='?code='+code;u.hash='';return u.toString();}
 let gameId=Date.now();
@@ -225,18 +308,18 @@ function loadHist(){const h=store.get(HKEY);return Array.isArray(h)?h:[];}
 function saveHistory(status){
   const r=rows();if(!r.length)return;
   const last=live.phase==='end'?Q.length-1:(live.phase==='question'?live.q-1:live.q);
-  const perQ=[];for(let i=0;i<=last;i++){let ok=0,ans=0;for(const p of Object.values(players)){const x=p.a[i];if(x){ans++;if(x[0]===Q[i].c)ok++;}}perQ.push({ok,ans});}
-  const rec={id:gameId,date:new Date(gameId).toISOString(),end:new Date().toISOString(),code,status,n:r.length,asked:last+1,rows:r.slice(0,100),perQ};
+  const perQ=[];for(let i=0;i<=last;i++){let ok=0,ans=0;for(const p of Object.values(players)){const x=p.a[i];if(x){ans++;if(x[0]===Q[i].c)ok++;}}perQ.push({ok,ans,q:Q[i].q});}
+  const rec={id:gameId,title:sess?sess.title:'',nq:Q.length,date:new Date(gameId).toISOString(),end:new Date().toISOString(),code,status,n:r.length,asked:last+1,rows:r.slice(0,100),perQ};
   const h=loadHist().filter(x=>x.id!==gameId);h.unshift(rec);store.set(HKEY,h.slice(0,60));}
 const fmtD=iso=>{try{return new Date(iso).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return iso}};
 let histBack=null;
 function showHistory(back){histBack=back||histBack||intro;view='hist';clearInterval(tick);const h=loadHist();
-  shell(`<div class="card"><div class="qhead"><h2 style="margin:0">Historique des sessions</h2><button class="btn ghost" id="hb">← Retour</button></div>${h.length?`<div class="board">${h.map((x,i)=>`<button class="brow hrow" data-i="${i}"><b>${i+1}</b><span class="n">${esc(fmtD(x.date))} · ${x.n} participant${x.n>1?'s':''} · ${x.asked}/${Q.length} questions<br><span class="soft small">Vainqueur : ${esc(x.rows[0]?x.rows[0].n:'—')} (${x.rows[0]?x.rows[0].s:0} pts) · code ${esc(x.code)}</span></span><span class="s">${esc(x.status)}</span></button>`).join('')}</div><div class="row" style="margin-top:16px"><button class="btn ghost" id="hclr">Tout effacer</button></div>`:`<p class="soft">Aucune session enregistrée sur cet ordinateur pour l'instant. Chaque partie s'y ajoute automatiquement.</p>`}<p class="note">L'historique est conservé dans le navigateur de cet ordinateur.</p></div>`,'Animateur');
+  shell(`<div class="card"><div class="qhead"><h2 style="margin:0">Historique des sessions</h2><button class="btn ghost" id="hb">← Retour</button></div>${h.length?`<div class="board">${h.map((x,i)=>`<button class="brow hrow" data-i="${i}"><b>${i+1}</b><span class="n">${esc(fmtD(x.date))} · ${x.n} participant${x.n>1?'s':''} · ${x.asked}/${x.nq||12} questions<br>${x.title?esc(x.title)+'<br>':''}<span class="soft small">Vainqueur : ${esc(x.rows[0]?x.rows[0].n:'—')} (${x.rows[0]?x.rows[0].s:0} pts) · code ${esc(x.code)}</span></span><span class="s">${esc(x.status)}</span></button>`).join('')}</div><div class="row" style="margin-top:16px"><button class="btn ghost" id="hclr">Tout effacer</button></div>`:`<p class="soft">Aucune session enregistrée sur cet ordinateur pour l'instant. Chaque partie s'y ajoute automatiquement.</p>`}<p class="note">L'historique est conservé dans le navigateur de cet ordinateur.</p></div>`,'Animateur');
   document.getElementById('hb').onclick=()=>{const b=histBack;histBack=null;b();};
   app.querySelectorAll('.hrow').forEach(b=>b.onclick=()=>showSession(+b.dataset.i));
   const c=document.getElementById('hclr');if(c)c.onclick=()=>askConfirm("Effacer tout l'historique ?",'Effacer',()=>{store.set(HKEY,[]);showHistory();});}
 function showSession(i){const x=loadHist()[i];if(!x){showHistory();return;}
-  shell(`<div class="card"><div class="qhead"><h2 style="margin:0">Session du ${esc(fmtD(x.date))}</h2><button class="btn ghost" id="hb">← Historique</button></div><p class="soft">${x.n} participant${x.n>1?'s':''} · ${x.asked}/${Q.length} questions · ${esc(x.status)} · code ${esc(x.code)}</p><h2 style="margin-top:18px">Classement</h2>${boardHTML(x.rows)}<h2 style="margin-top:22px">Réussite par question</h2><div class="dist">${(x.perQ||[]).map((r,k)=>{const pc=r.ans?Math.round(r.ok/r.ans*100):0;return `<div class="hq"><span class="small">Q${k+1}. ${esc(Q[k]?Q[k].q:'')}</span><div class="dbar"><b>${pc}%</b><span style="width:${Math.max(2,pc)}%;background:var(--gold)"></span><span class="small">${r.ok}/${r.ans}</span></div></div>`}).join('')}</div><div class="row" style="margin-top:18px"><button class="btn ghost" id="hdel">Supprimer cette session</button></div></div>`,'Animateur');
+  shell(`<div class="card"><div class="qhead"><h2 style="margin:0">Session du ${esc(fmtD(x.date))}</h2><button class="btn ghost" id="hb">← Historique</button></div><p class="soft">${x.n} participant${x.n>1?'s':''} · ${x.asked}/${x.nq||12} questions · ${esc(x.status)} · code ${esc(x.code)}</p><h2 style="margin-top:18px">Classement</h2>${boardHTML(x.rows)}<h2 style="margin-top:22px">Réussite par question</h2><div class="dist">${(x.perQ||[]).map((r,k)=>{const pc=r.ans?Math.round(r.ok/r.ans*100):0;return `<div class="hq"><span class="small">Q${k+1}. ${esc(r.q||(DEFAULTS[1].qs[k]||{}).q||'')}</span><div class="dbar"><b>${pc}%</b><span style="width:${Math.max(2,pc)}%;background:var(--gold)"></span><span class="small">${r.ok}/${r.ans}</span></div></div>`}).join('')}</div><div class="row" style="margin-top:18px"><button class="btn ghost" id="hdel">Supprimer cette session</button></div></div>`,'Animateur');
   document.getElementById('hb').onclick=()=>showHistory();
   document.getElementById('hdel').onclick=()=>askConfirm('Supprimer cette session ?','Supprimer',()=>{store.set(HKEY,loadHist().filter(y=>y.id!==x.id));showHistory();});}
 function backToHost(){view='host';hostRender();}
@@ -244,21 +327,21 @@ function backToHost(){view='host';hostRender();}
 function hostLive(){
   if(view!=='host')return;
   const names=Object.values(players);
-  if(live.phase==='lobby'){const c=document.getElementById('cnt');if(c){c.textContent=names.length;document.getElementById('chips').innerHTML=names.map(p=>`<span class="chip" style="${p.conn?'':'opacity:.4'}">${esc(p.n)}</span>`).join('');}}
+  if(live.phase==='lobby'){const c=document.getElementById('cnt');if(c){c.textContent=names.length;document.getElementById('chips').innerHTML=Object.entries(players).map(([id,p])=>`<button class="chip" data-k="${esc(id)}" title="Exclure" style="${p.conn?'':'opacity:.4'}">${esc(p.n)} ✕</button>`).join('');document.querySelectorAll('#chips .chip').forEach(b=>b.onclick=()=>kick(b.dataset.k));}}
   if(live.phase==='question'){const a=document.getElementById('ans');if(a)a.textContent=names.filter(p=>p.a[live.q]).length+' / '+names.length+' réponses';}
 }
 function hostRender(){
   if(view!=='host')return;clearInterval(tick);
   const ph=live.phase,names=Object.values(players);
   if(ph==='lobby'){
-    shell(`<div class="card hero"><div><p class="soft">Code de la partie</p><p class="code">${code}</p><p style="margin-top:14px">Sur votre téléphone, scannez le QR code ou ouvrez :</p><p class="url">${esc(joinURL())}</p><div class="qr" id="qr"></div></div><div><p class="big" id="cnt">${names.length}</p><p>participant(s) connecté(s)</p><div class="chips" id="chips"></div><div class="row" style="margin-top:22px"><button class="btn" id="go">Lancer la première question</button><button class="btn ghost" id="hi">Historique</button><button class="btn ghost" id="qt">Quitter</button></div><p class="note">Gardez cette page ouverte pendant tout le jeu : la fermer met fin à la partie.</p></div></div>`,'Animateur');
-    try{new QRCode(document.getElementById('qr'),{text:joinURL(),width:200,height:200,correctLevel:QRCode.CorrectLevel.M});}catch(e){const q=document.getElementById('qr');if(q)q.remove();}
+    shell(`<div class="card hero"><div><p class="soft">${esc(sess.title)} · ${Q.length} questions</p><p class="soft">Code de la partie</p><p class="code">${code}</p><p style="margin-top:14px">Sur votre téléphone, scannez le QR code ou ouvrez le lien. Aucun compte ni application.</p><p class="url">${esc(joinURL())}</p><div class="qr" id="qr"></div></div><div><p class="big" id="cnt">${names.length}</p><p>participant(s) connecté(s)</p><div class="chips" id="chips"></div><div class="row" style="margin-top:22px"><button class="btn" id="go">Lancer la première question</button><button class="btn ghost" id="hi">Historique</button><button class="btn ghost" id="qt">Quitter</button></div><p class="note">Gardez cette page ouverte pendant tout le jeu : la fermer met fin à la partie.</p></div></div>`,'Animateur');
+    try{new QRCode(document.getElementById('qr'),{text:joinURL(),width:360,height:360,correctLevel:QRCode.CorrectLevel.M});}catch(e){const q=document.getElementById('qr');if(q)q.remove();}
     hostLive();document.getElementById('go').onclick=nextQ;document.getElementById('hi').onclick=()=>showHistory(backToHost);bindNav();return;}
   if(ph==='question'){const i=live.q;
     shell(`<div class="card"><div class="qhead"><span class="pill">Question ${i+1} / ${Q.length}</span><span class="pill" id="secs"></span><span class="pill" id="ans"></span><span class="pill">Code ${code}</span></div><h2>${esc(Q[i].q)}</h2><div class="timer"><i id="bar"></i></div>${tilesHTML(i,{disabled:1})}${navHTML('<button class="btn" id="rv">Révéler maintenant</button>')}</div>`,'Animateur');
     hostLive();document.getElementById('rv').onclick=reveal;bindNav();timerRun(Q[i].t,live.startedAt,null);return;}
   if(ph==='reveal'){const i=live.q,cnt=[0,0,0,0];names.forEach(p=>{const x=p.a[i];if(x)cnt[x[0]]++;});const mx=Math.max(1,...cnt);
-    shell(`<div class="card"><div class="qhead"><span class="pill">Question ${i+1} / ${Q.length}</span><span class="pill">Code ${code}</span></div><h2>${esc(Q[i].q)}</h2>${tilesHTML(i,{disabled:1,cls:k=>k===Q[i].c?'ok':'dim'})}<div class="dist">${cnt.map((c,k)=>`<div class="dbar"><b>${L[k]}</b><span class="t${k}" style="width:${Math.max(2,c/mx*100)}%"></span><span>${c}</span></div>`).join('')}</div><p class="verse">${esc(Q[i].v)}</p><h2 style="margin-top:20px">Classement</h2>${boardHTML(rows())}${navHTML(`<button class="btn" id="nx">${i+1<Q.length?'Question suivante':'Voir le podium'}</button>`)}</div>`,'Animateur');
+    shell(`<div class="card"><div class="qhead"><span class="pill">Question ${i+1} / ${Q.length}</span><span class="pill">Code ${code}</span></div><h2>${esc(Q[i].q)}</h2>${tilesHTML(i,{disabled:1,cls:k=>k===Q[i].c?'ok':'dim'})}<div class="dist">${cnt.map((c,k)=>`<div class="dbar"><b>${L[k]}</b><span class="t${k}" style="width:${Math.max(2,c/mx*100)}%"></span><span>${c}</span></div>`).join('')}</div>${Q[i].v?`<p class="verse">${esc(Q[i].v)}</p>`:''}<h2 style="margin-top:20px">Classement</h2>${boardHTML(rows())}${navHTML(`<button class="btn" id="nx">${i+1<Q.length?'Question suivante':'Voir le podium'}</button>`)}</div>`,'Animateur');
     document.getElementById('nx').onclick=nextQ;bindNav();return;}
   if(ph==='end'){
     shell(`<div class="card"><h1>Podium</h1>${boardHTML(rows())}<p class="verse">« C'est bien, bon et fidèle serviteur ; tu as été fidèle en peu de chose, je te confierai beaucoup. » Matthieu 25:21</p>${cloudHTML()}<div class="row" style="margin-top:18px"><button class="btn" id="again">Recommencer avec les mêmes joueurs</button><button class="btn ghost" id="pv">← Dernière question</button><button class="btn ghost" id="hi">Historique</button><button class="btn ghost" id="qt">Retour à l'accueil</button></div></div>`,'Animateur');
@@ -274,7 +357,7 @@ function joinForm(err){
   view='player';clearInterval(tick);stopNet();joined=false;
   const c=params.get('code')||me.code||'';
   shell(`<div class="card"><h2>Rejoindre la partie</h2>${err?`<p class="err">${esc(err)}</p>`:''}<form id="jf"><label class="soft small" for="cd">Code affiché à l'écran</label><input id="cd" inputmode="numeric" maxlength="4" value="${esc(c)}" placeholder="1234"><label class="soft small" for="nk" style="display:block;margin-top:12px">Votre pseudo</label><input id="nk" maxlength="20" value="${esc(me.nick)}" placeholder="Ex. Emma" autocomplete="nickname"><div class="row" style="margin-top:16px"><button class="btn" type="submit">Rejoindre</button></div></form></div>`,'Participant');
-  document.getElementById('jf').onsubmit=e=>{e.preventDefault();const cd=document.getElementById('cd').value.trim(),nk=document.getElementById('nk').value.trim().slice(0,20);if(!/^\d{4}$/.test(cd)){joinForm("Le code doit comporter 4 chiffres.");return;}if(!nk){joinForm("Choisissez un pseudo.");return;}me={code:cd,nick:nk,ts:Date.now()};store.set('quizlive',me);retry=0;joined=true;connect();};
+  document.getElementById('jf').onsubmit=e=>{e.preventDefault();const cd=document.getElementById('cd').value.trim(),nk=document.getElementById('nk').value.trim().slice(0,20);if(!/^\d{4}$/.test(cd)){joinForm("Le code doit comporter 4 chiffres.");return;}if(!nk){joinForm("Choisissez un pseudo.");return;}me={code:cd,nick:nk,ts:Date.now()};store.set('quizlive',me);retry=0;joined=true;stayAwake();connect();};
 }
 function stopNet(){gen++;clearTimeout(retryT);clearTimeout(openT);clearInterval(beatT);try{if(conn)conn.close();}catch(e){}try{if(ppeer)ppeer.destroy();}catch(e){}conn=null;ppeer=null;}
 function waitScreen(title,sub){if(st){setStatus(title);return;}shell(`<div class="card"><h2>${esc(title)}</h2><p class="soft">${esc(sub)}</p></div>`,'Participant');}
@@ -315,14 +398,14 @@ function playerRender(){
   const head=`<div class="qhead"><span class="pill">${esc(me.nick)}</span><span class="pill">${+st.score||0} pts</span></div>`,i=+st.q;
   if(st.phase==='closed'){joined=false;stopNet();shell(`<div class="card"><h2>Partie terminée</h2><p class="soft">L'animateur a fermé la partie. Merci d'avoir joué !</p><p class="verse">« C'est bien, bon et fidèle serviteur. » Matthieu 25:21</p><button class="btn ghost" id="bk">Rejoindre une autre partie</button></div>`,'Participant');document.getElementById('bk').onclick=()=>{st=null;rKey='';joinForm();};return;}
   if(st.phase==='lobby'){shell(`<div class="card">${head}<h2>Vous êtes inscrit !</h2><p class="soft">Regardez le grand écran : la partie va commencer.</p>${lamp}</div>`,'Participant');return;}
-  if(!(i>=0&&i<Q.length))return;
+  const x=st.qd;if(st.phase!=='end'&&!(x&&Array.isArray(x.a)))return;
   if(st.phase==='question'){
     if(st.mine||(pend&&pend.q===i)){shell(`<div class="card">${head}<h2>Réponse enregistrée</h2><p class="soft">${st.mine?'Attendez la révélation sur le grand écran.':'Envoi en cours…'}</p></div>`,'Participant');return;}
-    shell(`<div class="card">${head}<div class="qhead"><span class="pill">Question ${i+1} / ${Q.length}</span><span class="pill" id="secs"></span></div><h2>${esc(Q[i].q)}</h2><div class="timer"><i id="bar"></i></div>${tilesHTML(i,{})}</div>`,'Participant');
+    shell(`<div class="card">${head}<div class="qhead"><span class="pill">Question ${i+1} / ${+st.nq||''}</span><span class="pill" id="secs"></span></div><h2>${esc(x.q)}</h2><div class="timer"><i id="bar"></i></div>${tilesHTML(x,{})}</div>`,'Participant');
     app.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{if(st.mine||pend)return;const c=+b.dataset.i,ms=Date.now()-recvAt;pend={q:i,c,ms};try{conn&&conn.open&&conn.send({t:'ans',q:i,c,ms});}catch(e){}rKey='';playerRender();});
-    timerRun(Q[i].t,recvAt,()=>{if(!st.mine&&!pend&&st.phase==='question'&&+st.q===i)shell(`<div class="card">${head}<h2>Temps écoulé</h2><p class="soft">Attendez la révélation sur le grand écran.</p></div>`,'Participant');});return;}
-  if(st.phase==='reveal'){const ok=st.mine&&st.mine[0]===Q[i].c;
-    shell(`<div class="card">${head}<p class="feedback ${ok?'good':'bad'}">${ok?`Bonne réponse ! +${pts(i,st.mine)}`:st.mine?'Pas tout à fait':'Pas de réponse'}</p><p>La bonne réponse : <b>${L[Q[i].c]} — ${esc(Q[i].a[Q[i].c])}</b></p><p class="verse">${esc(Q[i].v)}</p>${st.rank?`<p class="soft">Vous êtes ${rk(st.rank)} sur ${st.count}.</p>`:''}</div>`,'Participant');return;}
+    timerRun(+x.t||20,recvAt,()=>{if(!st.mine&&!pend&&st.phase==='question'&&+st.q===i)shell(`<div class="card">${head}<h2>Temps écoulé</h2><p class="soft">Attendez la révélation sur le grand écran.</p></div>`,'Participant');});return;}
+  if(st.phase==='reveal'){const ok=st.mine&&st.mine[0]===x.c;
+    shell(`<div class="card">${head}<p class="feedback ${ok?'good':'bad'}">${ok?`Bonne réponse ! +${+st.gain||0}`:st.mine?'Pas tout à fait':'Pas de réponse'}</p><p>La bonne réponse : <b>${L[x.c]} — ${esc(x.a[x.c])}</b></p>${x.v?`<p class="verse">${esc(x.v)}</p>`:''}${st.rank?`<p class="soft">Vous êtes ${rk(st.rank)} sur ${st.count}.</p>`:''}</div>`,'Participant');return;}
   if(st.phase==='end'){shell(`<div class="card hero"><div><h2>Partie terminée</h2><p class="big">${+st.score||0} pts</p>${st.rank?`<p>Classement final : ${rk(st.rank)} sur ${st.count}</p>`:''}<p class="verse">« C'est bien, bon et fidèle serviteur. » Matthieu 25:21</p></div>${lamp}</div>${cloudHTML()}`,'Participant');celebrate();}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view==='player'&&joined&&(!conn||!conn.open||Date.now()-lastMsg>8000)){retry=0;connect();}});
